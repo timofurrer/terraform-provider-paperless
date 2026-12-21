@@ -123,6 +123,7 @@ func (p *paperlessProvider) Resources(_ context.Context) []func() resource.Resou
 		NewMailRuleResource,
 		NewSavedViewResource,
 		NewTagResource,
+		NewUISettingsResource,
 		NewUserResource,
 		NewWorkflowResource,
 	}
