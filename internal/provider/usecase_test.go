@@ -91,8 +91,7 @@ resource "paperless_tag" "inbox" {
 resource "paperless_workflow" "share_new_documents" {
   name = %[6]q
   trigger {
-    type    = "document_added"
-    sources = ["consume_folder", "api_upload", "mail_fetch", "web_ui"]
+    type = "document_added"
   }
   action {
     type                 = "assignment"
