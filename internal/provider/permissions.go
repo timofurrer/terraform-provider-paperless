@@ -194,6 +194,12 @@ func (m ownerPermissionsModel) toAPI(ctx context.Context) (api.OwnershipRequest,
 // except for IDs that prior already lists in view_*: a configuration listing
 // the same group under view_groups and change_groups therefore stays free of
 // diffs.
+//
+// change_users/change_groups only get IDs that hold both the change and the
+// view grant. The API can leave a change grant without its view grant (a
+// set_permissions that only replaces "view"), and Paperless-ngx then hides the
+// object from that user or group entirely. Leaving such an ID out shows up as
+// drift, and the next apply sends view ∪ change again.
 func (m *ownerPermissionsModel) fromAPI(ctx context.Context, o api.Ownership, prior ownerPermissionsModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 
@@ -213,11 +219,26 @@ func (m *ownerPermissionsModel) fromAPI(ctx context.Context, o api.Ownership, pr
 	priorViewGroups, d := int64SetToSlice(ctx, prior.ViewGroups)
 	diags.Append(d...)
 
-	m.ViewUsers = int64SetValue(viewOnly(perms.View.Users, perms.Change.Users, priorViewUsers))
-	m.ViewGroups = int64SetValue(viewOnly(perms.View.Groups, perms.Change.Groups, priorViewGroups))
-	m.ChangeUsers = int64SetValue(perms.Change.Users)
-	m.ChangeGroups = int64SetValue(perms.Change.Groups)
+	changeUsers := intersect(perms.Change.Users, perms.View.Users)
+	changeGroups := intersect(perms.Change.Groups, perms.View.Groups)
+
+	m.ViewUsers = int64SetValue(viewOnly(perms.View.Users, changeUsers, priorViewUsers))
+	m.ViewGroups = int64SetValue(viewOnly(perms.View.Groups, changeGroups, priorViewGroups))
+	m.ChangeUsers = int64SetValue(changeUsers)
+	m.ChangeGroups = int64SetValue(changeGroups)
 	return diags
+}
+
+// intersect returns the IDs of a that are also in b.
+func intersect(a, b []int64) []int64 {
+	bSet := setOf(b)
+	out := []int64{}
+	for _, id := range a {
+		if _, ok := bSet[id]; ok {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // union returns the sorted union of a and b without duplicates.

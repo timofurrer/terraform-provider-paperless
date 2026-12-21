@@ -96,6 +96,31 @@ func TestOwnerPermissionsFromAPI(t *testing.T) {
 		}
 	})
 
+	t.Run("change without view is drift", func(t *testing.T) {
+		// A set_permissions that only replaces "view" leaves change grants
+		// without their view grant; Paperless-ngx then hides the object from
+		// group 1 and user 4 entirely. They must not read back as change
+		// grants, so a configuration with change_groups = [1] shows a diff.
+		partial := api.Ownership{
+			Owner: &owner,
+			Permissions: &api.Permissions{
+				View:   api.PermissionSet{Users: []int64{5}, Groups: []int64{2}},
+				Change: api.PermissionSet{Users: []int64{4}, Groups: []int64{1, 2}},
+			},
+		}
+		var m ownerPermissionsModel
+		prior := ownerPermissionsModel{ChangeUsers: ids(4), ChangeGroups: ids(1, 2)}
+		if diags := m.fromAPI(ctx, partial, prior); diags.HasError() {
+			t.Fatal(diags)
+		}
+		if !m.ChangeUsers.Equal(ids()) || !m.ChangeGroups.Equal(ids(2)) {
+			t.Errorf("change = users %v groups %v, want users [] groups [2]", m.ChangeUsers, m.ChangeGroups)
+		}
+		if !m.ViewUsers.Equal(ids(5)) || !m.ViewGroups.Equal(ids()) {
+			t.Errorf("view = users %v groups %v, want users [5] groups []", m.ViewUsers, m.ViewGroups)
+		}
+	})
+
 	t.Run("unowned without permissions", func(t *testing.T) {
 		var m ownerPermissionsModel
 		if diags := m.fromAPI(ctx, api.Ownership{}, ownerPermissionsModel{}); diags.HasError() {
