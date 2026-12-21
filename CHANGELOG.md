@@ -1,3 +1,17 @@
+## 0.3.0
+
+- New resources:
+  - `paperless_correspondent`, `paperless_document_type` (owner and object
+    permissions, like `paperless_tag`).
+  - `paperless_mail_account` (IMAP, write-only password) and
+    `paperless_mail_rule`.
+  - `paperless_saved_view` (filter rules, owner and object permissions).
+  - `paperless_config`: the instance settings Paperless-ngx keeps in its
+    database (the web UI's Configuration page), with write-only API keys.
+- New data sources: `paperless_correspondent`, `paperless_correspondents`,
+  `paperless_document_type`, `paperless_document_types`,
+  `paperless_mail_account`.
+
 ## 0.2.0
 
 - New data source `paperless_tags`: all tags, e.g. to find IDs to import or to
