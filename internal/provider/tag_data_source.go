@@ -33,10 +33,15 @@ func (d *tagDataSource) Metadata(_ context.Context, req datasource.MetadataReque
 }
 
 func (d *tagDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
-	ownerPermissions := ownerPermissionsDataSourceAttributes("tag")
+	attrs := tagDataSourceAttributes()
+	attrs["name"] = schema.StringAttribute{
+		MarkdownDescription: "Exact name of the tag (case-sensitive).",
+		Required:            true,
+		Validators:          []validator.String{stringvalidator.LengthBetween(1, 128)},
+	}
 	// owner is also an optional argument here, to pick one of several tags
 	// with the same name.
-	ownerPermissions["owner"] = schema.Int64Attribute{
+	attrs["owner"] = schema.Int64Attribute{
 		MarkdownDescription: "ID of the user who owns the tag. Tag names are only unique per owner: set `owner` to pick " +
 			"one of several tags with the same name owned by different users.",
 		Optional:   true,
@@ -49,51 +54,56 @@ func (d *tagDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, re
 			"by its exact, case-sensitive name, e.g. to use a tag managed in the web UI in a workflow or mail rule.\n\n" +
 			"Only tags the provider's user may view are found. Names are unique per owner, so when several users have a " +
 			"tag with the same name, set `owner` as well.",
-		Attributes: mergeAttributes(
-			map[string]schema.Attribute{
-				"id": schema.Int64Attribute{
-					MarkdownDescription: "Numeric ID of the tag.",
-					Computed:            true,
-				},
-				"name": schema.StringAttribute{
-					MarkdownDescription: "Exact name of the tag (case-sensitive).",
-					Required:            true,
-					Validators:          []validator.String{stringvalidator.LengthBetween(1, 128)},
-				},
-				"color": schema.StringAttribute{
-					MarkdownDescription: "Background color of the tag in the web UI, as `#rrggbb`.",
-					Computed:            true,
-				},
-				"text_color": schema.StringAttribute{
-					MarkdownDescription: "Text color Paperless-ngx picks so the tag name stays readable on `color`: " +
-						"`#000000` or `#ffffff`.",
-					Computed: true,
-				},
-				"match": schema.StringAttribute{
-					MarkdownDescription: "Words, phrase or regular expression matched against the content of new documents, " +
-						"depending on `matching_algorithm`.",
-					Computed: true,
-				},
-				"matching_algorithm": schema.StringAttribute{
-					MarkdownDescription: matchingAlgorithmDescription("tag"),
-					Computed:            true,
-				},
-				"is_insensitive": schema.BoolAttribute{
-					MarkdownDescription: "Whether `match` ignores upper and lower case.",
-					Computed:            true,
-				},
-				"is_inbox_tag": schema.BoolAttribute{
-					MarkdownDescription: "Whether this is an inbox tag, added to every newly consumed document.",
-					Computed:            true,
-				},
-				"parent": schema.Int64Attribute{
-					MarkdownDescription: "ID of the parent tag, null for a top-level tag.",
-					Computed:            true,
-				},
-			},
-			ownerPermissions,
-		),
+		Attributes: attrs,
 	}
+}
+
+// tagDataSourceAttributes returns the computed attributes of a tag, shared by
+// the paperless_tag and paperless_tags data sources.
+func tagDataSourceAttributes() map[string]schema.Attribute {
+	return mergeAttributes(
+		map[string]schema.Attribute{
+			"id": schema.Int64Attribute{
+				MarkdownDescription: "Numeric ID of the tag.",
+				Computed:            true,
+			},
+			"name": schema.StringAttribute{
+				MarkdownDescription: "Name of the tag.",
+				Computed:            true,
+			},
+			"color": schema.StringAttribute{
+				MarkdownDescription: "Background color of the tag in the web UI, as `#rrggbb`.",
+				Computed:            true,
+			},
+			"text_color": schema.StringAttribute{
+				MarkdownDescription: "Text color Paperless-ngx picks so the tag name stays readable on `color`: " +
+					"`#000000` or `#ffffff`.",
+				Computed: true,
+			},
+			"match": schema.StringAttribute{
+				MarkdownDescription: "Words, phrase or regular expression matched against the content of new documents, " +
+					"depending on `matching_algorithm`.",
+				Computed: true,
+			},
+			"matching_algorithm": schema.StringAttribute{
+				MarkdownDescription: matchingAlgorithmDescription("tag"),
+				Computed:            true,
+			},
+			"is_insensitive": schema.BoolAttribute{
+				MarkdownDescription: "Whether `match` ignores upper and lower case.",
+				Computed:            true,
+			},
+			"is_inbox_tag": schema.BoolAttribute{
+				MarkdownDescription: "Whether this is an inbox tag, added to every newly consumed document.",
+				Computed:            true,
+			},
+			"parent": schema.Int64Attribute{
+				MarkdownDescription: "ID of the parent tag, null for a top-level tag.",
+				Computed:            true,
+			},
+		},
+		ownerPermissionsDataSourceAttributes("tag"),
+	)
 }
 
 func (d *tagDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
