@@ -1,3 +1,10 @@
+## 0.4.0
+
+- New resource `paperless_ui_settings`: settings of the web UI for one user
+  (for example whether suggestions are requested automatically for inbox
+  documents). Manages only the settings it declares; needs a provider
+  configuration with that user's API token.
+
 ## 0.3.0
 
 - New resources:
