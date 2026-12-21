@@ -5,9 +5,13 @@ Terraform / OpenTofu provider for the configuration of a
 permissions, tags, workflows, mail rules and the like. It does not manage
 documents.
 
-**Read [handover.md](handover.md) first:** why the provider exists, the scope of
-the first release, the API behaviour verified against Paperless-ngx 3.6.2, and
-the next steps.
+If a `handover.md` exists in the repository root, read it first: the author's
+local working notes (scope of the next release, next steps). It is git-ignored.
+
+The code and the acceptance tests are the documentation of how the
+Paperless-ngx API behaves (permissions, defaults, quirks): the tests run
+against a real instance and catch when it changes. Explain a quirk in a code
+comment where it is handled; don't duplicate it in Markdown.
 
 ## Key Conventions
 
@@ -27,7 +31,7 @@ the next steps.
   (`matching_algorithm = "auto"`, trigger `type = "document_added"`). Map them in
   one place per enum and validate with `stringvalidator.OneOf`.
 - **Permissions**: one shared implementation for `owner` and
-  `view_*`/`change_*` users and groups (see handover.md: change implies view).
+  `view_*`/`change_*` users and groups (`internal/provider/permissions.go`).
 - **Secrets** (user and mail account passwords): never read back (the API masks
   them). Mark them `Sensitive`; prefer write-only attributes.
 - **Tests**: acceptance tests run against a real, disposable Paperless-ngx from

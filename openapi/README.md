@@ -13,16 +13,6 @@ response shapes the provider sends and reads.
 - The `info.version` inside the file (`6.0.0`) is not the Paperless-ngx or API
   version; ignore it.
 
-## What the schema does not tell you
-
-Verified against a 3.6.2 instance; details in [../handover.md](../handover.md#api-behaviour-verified-against-362).
-
-- `?full_perms=true` adds a `permissions` object to responses; it is not in the
-  schema.
-- Integer choices (`matching_algorithm`, workflow trigger/action types, mail
-  rule actions, ...) are described in the `*Enum` schemas' `description`.
-- Server-side defaults (owner, color, matching algorithm) are not visible.
-
 ## Regenerating for a new Paperless-ngx version
 
 1. Bump the image digest in `testenv/compose.yaml` and start it: `make testenv-up`.

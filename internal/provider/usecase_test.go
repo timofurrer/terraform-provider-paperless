@@ -23,7 +23,7 @@ import (
 )
 
 // TestAccUseCase_SharedHousehold is the configuration the provider was built
-// for (see handover.md): a household where a second user sees and edits the
+// for: a household where a second user sees and edits the
 // documents of the existing daily user through a group, with an inbox tag and
 // a workflow that shares every new document with the group.
 //

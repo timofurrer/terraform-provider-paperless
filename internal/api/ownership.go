@@ -26,7 +26,9 @@ type Ownership struct {
 // A nil Owner is omitted from the request: on create the server then makes the
 // calling user the owner, on update the owner stays unchanged. (Sending
 // "owner": null would make the object unowned, which the provider does not
-// support yet.) A nil SetPermissions leaves the permissions unchanged; a
+// support yet.) Send the owner on every update anyway: without it the server
+// checks the per-owner name uniqueness against the calling user, not the
+// object's owner. A nil SetPermissions leaves the permissions unchanged; a
 // non-nil one replaces all grants.
 type OwnershipRequest struct {
 	Owner          *int64       `json:"owner,omitempty"`

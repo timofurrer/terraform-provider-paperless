@@ -36,3 +36,6 @@ website/vendor
 
 # Release signing key material (store in the password manager, never commit)
 .signing/
+
+# Local working notes, not part of the repository
+handover.md
