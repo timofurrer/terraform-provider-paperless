@@ -115,6 +115,8 @@ func (p *paperlessProvider) Configure(ctx context.Context, req provider.Configur
 
 func (p *paperlessProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
+		NewCorrespondentResource,
+		NewDocumentTypeResource,
 		NewGroupResource,
 		NewTagResource,
 		NewUserResource,
@@ -124,6 +126,10 @@ func (p *paperlessProvider) Resources(_ context.Context) []func() resource.Resou
 
 func (p *paperlessProvider) DataSources(_ context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
+		NewCorrespondentDataSource,
+		NewCorrespondentsDataSource,
+		NewDocumentTypeDataSource,
+		NewDocumentTypesDataSource,
 		NewGroupDataSource,
 		NewTagDataSource,
 		NewTagsDataSource,
