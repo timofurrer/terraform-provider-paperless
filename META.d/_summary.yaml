@@ -1,0 +1,10 @@
+---
+schema: 1.1
+
+partition: paperless
+
+summary:
+  owner: timofurrer
+  description: |
+    Terraform / OpenTofu provider for Paperless-ngx (https://docs.paperless-ngx.com)
+  visibility: public

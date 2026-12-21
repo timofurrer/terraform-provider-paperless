@@ -1,0 +1,37 @@
+# Copyright Timo Furrer 2026
+# SPDX-License-Identifier: MPL-2.0
+
+# Disposable Paperless-ngx for the acceptance tests: SQLite, no volumes, no
+# OCR helpers (Tika/Gotenberg). Every `make testenv-up` starts from a blank
+# instance with the superuser admin/admin.
+#
+# Images are pinned by digest; move both together with the Paperless-ngx
+# version the provider targets (and regenerate openapi/ for a new version).
+name: paperless-provider-testenv
+
+services:
+  valkey:
+    image: docker.io/valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+
+  paperless:
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.2@sha256:c73251886e7a45378371a3995a8dd29868e2e0473b02caf8c1da40f24df52628
+    depends_on: [valkey]
+    ports:
+      - "127.0.0.1:${PAPERLESS_TESTENV_PORT:-8000}:8000"
+    environment:
+      PAPERLESS_REDIS: redis://valkey:6379
+      PAPERLESS_SECRET_KEY: testenv-only-not-a-secret
+      PAPERLESS_ADMIN_USER: admin
+      PAPERLESS_ADMIN_PASSWORD: admin
+      PAPERLESS_ADMIN_MAIL: admin@example.com
+      PAPERLESS_TIME_ZONE: UTC
+      PAPERLESS_EMAIL_TASK_CRON: disable
+      PAPERLESS_TRAIN_TASK_CRON: disable
+      PAPERLESS_INDEX_TASK_CRON: disable
+      PAPERLESS_SANITY_TASK_CRON: disable
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8000/accounts/login/"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
