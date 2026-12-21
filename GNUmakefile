@@ -2,7 +2,7 @@ GOBIN=$(shell pwd)/bin
 COMPOSE ?= $(shell command -v docker >/dev/null 2>&1 && echo "docker compose" || echo "podman-compose")
 
 ifdef RUN
-TESTARGS += -test.run $(RUN)
+TESTARGS += -run '$(RUN)'
 endif
 
 default: fmt lint install generate

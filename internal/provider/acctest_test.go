@@ -4,12 +4,19 @@
 package provider
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -79,8 +86,9 @@ func testAccName(t *testing.T, prefix string) string {
 func testAccCheckDestroyed(t *testing.T, resourceType, collection string) func(*terraform.State) error {
 	return func(s *terraform.State) error {
 		client := testAccClient(t)
-		for _, rs := range s.RootModule().Resources {
-			if rs.Type != resourceType {
+		for address, rs := range s.RootModule().Resources {
+			// Data sources share the resource type but are not destroyed.
+			if rs.Type != resourceType || strings.HasPrefix(address, "data.") {
 				continue
 			}
 			id, err := strconv.ParseInt(rs.Primary.ID, 10, 64)
@@ -97,4 +105,50 @@ func testAccCheckDestroyed(t *testing.T, resourceType, collection string) func(*
 		}
 		return nil
 	}
+}
+
+// errLoginRejected is returned by testAccLogin when the credentials are wrong.
+var errLoginRejected = errors.New("login rejected")
+
+// testAccLogin gets an API token for a user of the test instance through
+// POST /api/token/, as a user (or the web UI) would. The endpoint is
+// throttled (HTTP 429 with Retry-After), so it retries for up to a minute.
+func testAccLogin(ctx context.Context, username, password string) (string, error) {
+	form := url.Values{"username": {username}, "password": {password}}
+	for range 30 {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, os.Getenv("PAPERLESS_URL")+"/api/token/", strings.NewReader(form.Encode()))
+		if err != nil {
+			return "", err
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return "", err
+		}
+		var out struct {
+			Token string `json:"token"`
+		}
+		decodeErr := json.NewDecoder(resp.Body).Decode(&out)
+		_ = resp.Body.Close()
+		switch {
+		case resp.StatusCode == http.StatusOK && decodeErr == nil:
+			return out.Token, nil
+		case resp.StatusCode == http.StatusOK:
+			return "", fmt.Errorf("POST /api/token/: %w", decodeErr)
+		case resp.StatusCode == http.StatusBadRequest:
+			return "", fmt.Errorf("%s: %w", username, errLoginRejected)
+		case resp.StatusCode != http.StatusTooManyRequests:
+			return "", fmt.Errorf("POST /api/token/: HTTP %d", resp.StatusCode)
+		}
+		wait := 2 * time.Second
+		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 {
+			wait = time.Duration(s) * time.Second
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(wait):
+		}
+	}
+	return "", errors.New("POST /api/token/ stayed throttled")
 }

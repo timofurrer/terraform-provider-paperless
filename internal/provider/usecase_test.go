@@ -14,7 +14,6 @@ import (
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -154,7 +153,7 @@ func testAccCheckSharedDocument(t *testing.T, dailyName, dailyPassword, partnerN
 			return err
 		}
 
-		dailyToken, err := testAccToken(ctx, dailyName, dailyPassword)
+		dailyToken, err := testAccLogin(ctx, dailyName, dailyPassword)
 		if err != nil {
 			return fmt.Errorf("daily user token: %w", err)
 		}
@@ -184,7 +183,7 @@ func testAccCheckSharedDocument(t *testing.T, dailyName, dailyPassword, partnerN
 			return fmt.Errorf("document %d has change groups %v, want the family group %d (workflow)", docID, doc.Permissions.Change.Groups, groupID)
 		}
 
-		partnerToken, err := testAccToken(ctx, partnerName, partnerPassword)
+		partnerToken, err := testAccLogin(ctx, partnerName, partnerPassword)
 		if err != nil {
 			return fmt.Errorf("partner user token (password_wo): %w", err)
 		}
@@ -211,31 +210,6 @@ func stateID(s *terraform.State, address string) (int64, error) {
 		return 0, fmt.Errorf("%s not in state", address)
 	}
 	return strconv.ParseInt(rs.Primary.ID, 10, 64)
-}
-
-// testAccToken gets an API token for a user of the test instance.
-func testAccToken(ctx context.Context, username, password string) (string, error) {
-	form := url.Values{"username": {username}, "password": {password}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, os.Getenv("PAPERLESS_URL")+"/api/token/", strings.NewReader(form.Encode()))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	var out struct {
-		Token string `json:"token"`
-	}
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("POST /api/token/: HTTP %d", resp.StatusCode)
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return "", err
-	}
-	return out.Token, nil
 }
 
 // testAccUploadDocument uploads a document through the API (source
