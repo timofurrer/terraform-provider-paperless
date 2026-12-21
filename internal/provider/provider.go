@@ -118,6 +118,7 @@ func (p *paperlessProvider) Resources(_ context.Context) []func() resource.Resou
 		NewCorrespondentResource,
 		NewDocumentTypeResource,
 		NewGroupResource,
+		NewSavedViewResource,
 		NewTagResource,
 		NewUserResource,
 		NewWorkflowResource,
