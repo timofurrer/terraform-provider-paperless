@@ -62,13 +62,37 @@ the next steps.
 - `make test` — unit tests
 - `make generate` — generate docs and copyright headers
 - `make testenv-up` / `make testenv-down` — disposable Paperless-ngx on `127.0.0.1:8000`
-- `make testacc` — acceptance tests; first `eval "$(testenv/token.sh)"` to set
+- `make testacc` — acceptance tests with Terraform; first `eval "$(testenv/token.sh)"` to set
   `PAPERLESS_URL` and `PAPERLESS_TOKEN`
+- `make testacc-tofu` — the same with OpenTofu
+- `RUN=<regexp>` limits both to matching tests, e.g. `make testacc RUN=TestAccTag`
 
 `make testenv-up` uses `docker compose`, or `podman-compose` when Docker is not
 installed. Podman needs bridge networking; if it fails with `netavark: create
 bridge: Netlink error: Operation not supported`, the running kernel has no
-matching modules (reboot after a kernel update).
+matching modules (reboot after a kernel update). `testenv/pod.sh up [name]
+[port]` runs the same instance as a Podman pod without bridge networking, and
+several side by side on different ports (`PAPERLESS_TESTENV_PORT=<port>
+testenv/token.sh`).
+
+Tools come from `mise.toml`: run commands through `mise exec --` (e.g.
+`mise exec -- golangci-lint run`) when the shell does not activate mise.
+
+## Adding a resource
+
+- API types and helpers in `internal/api/<object>.go`; read objects with an owner
+  through `api.FullPerms()`.
+- Resource in `internal/provider/<object>_resource.go`, data source in
+  `<object>_data_source.go`, both registered in `provider.go`.
+- Objects with an owner embed `ownerPermissionsModel` and merge
+  `ownerPermissionsResourceAttributes` / `ownerPermissionsDataSourceAttributes`
+  (`permissions.go`). Enums use `newIntEnum` (`enums.go`).
+- Acceptance tests use the helpers in `acctest_test.go` (unique names, destroy
+  check). Cover create, update in place, import, deletion outside Terraform, and
+  drift; the plan must be empty after every apply.
+- Examples in `examples/resources/<type>/` (`resource.tf`, `import.sh`,
+  `import-by-string-id.tf`) and `examples/data-sources/<type>/data-source.tf`,
+  then `make generate`.
 
 ## Project Structure
 

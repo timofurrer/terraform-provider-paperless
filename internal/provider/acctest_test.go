@@ -49,9 +49,14 @@ func testAccPreCheck(t *testing.T) {
 }
 
 // testAccClient returns an API client for the test instance, for checks and
-// for creating objects outside of Terraform (e.g. to test import).
+// for creating objects outside of Terraform (e.g. to test import). Like
+// resource.Test it skips the test unless TF_ACC is set, so tests may call it
+// before resource.Test.
 func testAccClient(t *testing.T) *api.Client {
 	t.Helper()
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("acceptance test: set TF_ACC=1 (make testacc)")
+	}
 	testAccPreCheck(t)
 	return api.NewClient(os.Getenv("PAPERLESS_URL"), os.Getenv("PAPERLESS_TOKEN"))
 }
