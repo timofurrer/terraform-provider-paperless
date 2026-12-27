@@ -228,6 +228,21 @@ func NewMailRuleListResource() list.ListResource {
 	}
 }
 
+// NewOcrTemplateListResource returns the paperless_ocr_template list resource.
+func NewOcrTemplateListResource() list.ListResource {
+	return &objectListResource[api.OcrTemplate]{
+		typeName: "ocr_template",
+		label:    "OCR template",
+		list:     listAll[api.OcrTemplate](api.OcrTemplatesPath, api.FullPerms()),
+		describe: func(t api.OcrTemplate) (int64, string) { return t.ID, t.Name },
+		model: func(ctx context.Context, t api.OcrTemplate) (any, diag.Diagnostics) {
+			var m ocrTemplateModel
+			diags := m.fromAPI(ctx, t)
+			return m, diags
+		},
+	}
+}
+
 // NewSavedViewListResource returns the paperless_saved_view list resource.
 func NewSavedViewListResource() list.ListResource {
 	return &objectListResource[api.SavedView]{

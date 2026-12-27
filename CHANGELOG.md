@@ -7,6 +7,9 @@
 - New resource `paperless_storage_path`: path template, matching, owner and
   object permissions, like `paperless_document_type`. Placeholders in the old
   syntax (`{title}`) are rejected, because Paperless-ngx rewrites them.
+- New resource `paperless_ocr_template`: zones to read from documents with the
+  same layout into custom fields, the title, archive serial number or created
+  date, with matching, owner and object permissions.
 - New data sources: `paperless_custom_field`, `paperless_custom_fields`,
   `paperless_storage_path`, `paperless_storage_paths`, `paperless_mail_rule`,
   `paperless_mail_rules`, `paperless_workflows` (without their

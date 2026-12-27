@@ -107,6 +107,14 @@ func TestAccListResources(t *testing.T) {
 			config:     fmt.Sprintf(`account = %d`, account),
 			found:      map[string]knownvalue.Check{"account": knownvalue.Int64Exact(account)},
 		},
+		"paperless_ocr_template": {
+			collection: api.OcrTemplatesPath,
+			config: `
+  source_width  = 1000
+  source_height = 1400
+  zones         = [{ name = "Title", target = "title", x = 0, y = 0, width = 500, height = 100 }]`,
+			found: map[string]knownvalue.Check{"zones": knownvalue.ListSizeExact(1)},
+		},
 		"paperless_saved_view": {
 			collection: api.SavedViewsPath,
 			config: `
