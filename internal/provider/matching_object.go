@@ -183,9 +183,11 @@ var (
 	_ resource.Resource                = (*matchingResource)(nil)
 	_ resource.ResourceWithConfigure   = (*matchingResource)(nil)
 	_ resource.ResourceWithImportState = (*matchingResource)(nil)
+	_ resource.ResourceWithIdentity    = (*matchingResource)(nil)
 )
 
 type matchingResource struct {
+	identifiedByID
 	kind   matchingKind
 	client *api.Client
 }
@@ -289,6 +291,7 @@ func (r *matchingResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *matchingResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -314,6 +317,7 @@ func (r *matchingResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *matchingResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -350,6 +354,7 @@ func (r *matchingResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *matchingResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -363,15 +368,6 @@ func (r *matchingResource) Delete(ctx context.Context, req resource.DeleteReques
 	if err := r.client.Delete(ctx, objectPath(r.kind.path, id)); err != nil && !api.IsNotFound(err) {
 		resp.Diagnostics.AddError(fmt.Sprintf("Error deleting %s", r.kind.label), fmt.Sprintf("Could not delete %s %d: %s", r.kind.label, id, err))
 	}
-}
-
-func (r *matchingResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := parseImportID(req.ID)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid import ID", err.Error())
-		return
-	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }
 
 // ---- data source ----

@@ -25,6 +25,7 @@ var (
 	_ resource.Resource                   = (*customFieldResource)(nil)
 	_ resource.ResourceWithConfigure      = (*customFieldResource)(nil)
 	_ resource.ResourceWithImportState    = (*customFieldResource)(nil)
+	_ resource.ResourceWithIdentity       = (*customFieldResource)(nil)
 	_ resource.ResourceWithModifyPlan     = (*customFieldResource)(nil)
 	_ resource.ResourceWithValidateConfig = (*customFieldResource)(nil)
 )
@@ -35,6 +36,7 @@ var (
 var customFieldCurrencyRegexp = regexp.MustCompile(`^[A-Z]{3}$`)
 
 type customFieldResource struct {
+	identifiedByID
 	client *api.Client
 }
 
@@ -209,6 +211,7 @@ func (r *customFieldResource) Create(ctx context.Context, req resource.CreateReq
 	}
 	plan.fromCustomField(field)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *customFieldResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -231,6 +234,7 @@ func (r *customFieldResource) Read(ctx context.Context, req resource.ReadRequest
 	}
 	state.fromCustomField(field)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *customFieldResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -250,6 +254,7 @@ func (r *customFieldResource) Update(ctx context.Context, req resource.UpdateReq
 	}
 	plan.fromCustomField(field)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *customFieldResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -261,13 +266,4 @@ func (r *customFieldResource) Delete(ctx context.Context, req resource.DeleteReq
 	if err := r.client.Delete(ctx, objectPath(api.CustomFieldsPath, id.ValueInt64())); err != nil && !api.IsNotFound(err) {
 		resp.Diagnostics.AddError("Error deleting custom field", fmt.Sprintf("Could not delete custom field %d: %s", id.ValueInt64(), err))
 	}
-}
-
-func (r *customFieldResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := parseImportID(req.ID)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid import ID", err.Error())
-		return
-	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }

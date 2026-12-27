@@ -27,6 +27,7 @@ var (
 	_ resource.Resource                   = (*mailRuleResource)(nil)
 	_ resource.ResourceWithConfigure      = (*mailRuleResource)(nil)
 	_ resource.ResourceWithImportState    = (*mailRuleResource)(nil)
+	_ resource.ResourceWithIdentity       = (*mailRuleResource)(nil)
 	_ resource.ResourceWithValidateConfig = (*mailRuleResource)(nil)
 )
 
@@ -42,6 +43,7 @@ func getMailRule(ctx context.Context, c *api.Client, id int64) (*api.MailRule, e
 // mailRuleResource manages a mail rule (/api/mail_rules/). The conversion
 // from and to the API and the validation are in mail_rule_model.go.
 type mailRuleResource struct {
+	identifiedByID
 	client *api.Client
 }
 
@@ -268,6 +270,7 @@ func (r *mailRuleResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *mailRuleResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -293,6 +296,7 @@ func (r *mailRuleResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *mailRuleResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -326,6 +330,7 @@ func (r *mailRuleResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *mailRuleResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -340,13 +345,4 @@ func (r *mailRuleResource) Delete(ctx context.Context, req resource.DeleteReques
 	if err := r.client.Delete(ctx, objectPath(api.MailRulesPath, id)); err != nil && !api.IsNotFound(err) {
 		resp.Diagnostics.AddError("Error deleting mail rule", fmt.Sprintf("Could not delete mail rule %d: %s", id, err))
 	}
-}
-
-func (r *mailRuleResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := parseImportID(req.ID)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid import ID", err.Error())
-		return
-	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }

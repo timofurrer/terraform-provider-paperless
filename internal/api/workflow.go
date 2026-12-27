@@ -174,8 +174,25 @@ func (c *Client) GetWorkflow(ctx context.Context, id int64) (*Workflow, error) {
 	if err := c.Get(ctx, WorkflowPath(id), nil, &wf); err != nil {
 		return nil, err
 	}
-	sort.SliceStable(wf.Triggers, func(i, j int) bool { return wf.Triggers[i].ID < wf.Triggers[j].ID })
+	wf.sortTriggers()
 	return &wf, nil
+}
+
+// ListWorkflows fetches all workflows, with the triggers and actions in the
+// same order as GetWorkflow.
+func (c *Client) ListWorkflows(ctx context.Context) ([]Workflow, error) {
+	workflows, err := ListAll[Workflow](ctx, c, WorkflowsPath, nil)
+	if err != nil {
+		return nil, err
+	}
+	for i := range workflows {
+		workflows[i].sortTriggers()
+	}
+	return workflows, nil
+}
+
+func (wf *Workflow) sortTriggers() {
+	sort.SliceStable(wf.Triggers, func(i, j int) bool { return wf.Triggers[i].ID < wf.Triggers[j].ID })
 }
 
 // workflowWrites serializes the workflow writes of this process.

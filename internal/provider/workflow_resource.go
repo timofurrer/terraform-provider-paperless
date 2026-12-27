@@ -19,6 +19,7 @@ var (
 	_ resource.Resource                   = (*workflowResource)(nil)
 	_ resource.ResourceWithConfigure      = (*workflowResource)(nil)
 	_ resource.ResourceWithImportState    = (*workflowResource)(nil)
+	_ resource.ResourceWithIdentity       = (*workflowResource)(nil)
 	_ resource.ResourceWithValidateConfig = (*workflowResource)(nil)
 )
 
@@ -26,6 +27,7 @@ var (
 // workflow_resource_schema.go, the conversion from and to the API in
 // workflow_model.go and the validation in workflow_validate.go.
 type workflowResource struct {
+	identifiedByID
 	client *api.Client
 }
 
@@ -68,6 +70,7 @@ func (r *workflowResource) Create(ctx context.Context, req resource.CreateReques
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), types.Int64Value(id))...)
 
 	resp.Diagnostics.Append(r.readInto(ctx, id, plan, &resp.State, "creating")...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *workflowResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -93,6 +96,7 @@ func (r *workflowResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *workflowResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -116,6 +120,7 @@ func (r *workflowResource) Update(ctx context.Context, req resource.UpdateReques
 	}
 
 	resp.Diagnostics.Append(r.readInto(ctx, id, plan, &resp.State, "updating")...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *workflowResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -128,15 +133,6 @@ func (r *workflowResource) Delete(ctx context.Context, req resource.DeleteReques
 	if err := r.client.DeleteWorkflow(ctx, state.ID.ValueInt64()); err != nil {
 		resp.Diagnostics.AddError("Error deleting workflow", err.Error())
 	}
-}
-
-func (r *workflowResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := parseImportID(req.ID)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid import ID", err.Error())
-		return
-	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), types.Int64Value(id))...)
 }
 
 // request converts the plan into the request for creating or updating the

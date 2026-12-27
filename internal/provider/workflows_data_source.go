@@ -87,7 +87,7 @@ func (d *workflowsDataSource) Configure(_ context.Context, req datasource.Config
 }
 
 func (d *workflowsDataSource) Read(ctx context.Context, _ datasource.ReadRequest, resp *datasource.ReadResponse) {
-	workflows, err := api.ListAll[api.Workflow](ctx, d.client, api.WorkflowsPath, nil)
+	workflows, err := d.client.ListWorkflows(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError("Error listing workflows", err.Error())
 		return

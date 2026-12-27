@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/list"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -16,7 +17,10 @@ import (
 )
 
 // Ensure paperlessProvider satisfies the provider interface.
-var _ provider.Provider = (*paperlessProvider)(nil)
+var (
+	_ provider.Provider                  = (*paperlessProvider)(nil)
+	_ provider.ProviderWithListResources = (*paperlessProvider)(nil)
+)
 
 // paperlessProvider defines the provider implementation.
 type paperlessProvider struct {
@@ -111,6 +115,7 @@ func (p *paperlessProvider) Configure(ctx context.Context, req provider.Configur
 	client := api.NewClient(url, token, opts...)
 	resp.DataSourceData = client
 	resp.ResourceData = client
+	resp.ListResourceData = client
 }
 
 func (p *paperlessProvider) Resources(_ context.Context) []func() resource.Resource {
@@ -149,6 +154,22 @@ func (p *paperlessProvider) DataSources(_ context.Context) []func() datasource.D
 		NewTagsDataSource,
 		NewUserDataSource,
 		NewWorkflowsDataSource,
+	}
+}
+
+func (p *paperlessProvider) ListResources(_ context.Context) []func() list.ListResource {
+	return []func() list.ListResource{
+		NewCorrespondentListResource,
+		NewCustomFieldListResource,
+		NewDocumentTypeListResource,
+		NewGroupListResource,
+		NewMailAccountListResource,
+		NewMailRuleListResource,
+		NewSavedViewListResource,
+		NewStoragePathListResource,
+		NewTagListResource,
+		NewUserListResource,
+		NewWorkflowListResource,
 	}
 }
 

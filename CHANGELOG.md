@@ -11,6 +11,11 @@
   `paperless_storage_path`, `paperless_storage_paths`, `paperless_mail_rule`,
   `paperless_mail_rules`, `paperless_workflows` (without their
   triggers and actions).
+- New list resources for every resource except the settings
+  (`paperless_config`, `paperless_ui_settings`): `terraform query` finds
+  existing objects and generates `import` blocks and configuration for them
+  (Terraform 1.14 or later). These resources can now also be imported by
+  `identity`.
 - `paperless_workflow`: new attribute `assign_custom_fields_values` to give the
   assigned custom fields a value. Values are checked against the type of the
   field, because Paperless-ngx fails to consume documents if they do not fit.
