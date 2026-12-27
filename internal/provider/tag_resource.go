@@ -28,6 +28,7 @@ var (
 	_ resource.Resource                = (*tagResource)(nil)
 	_ resource.ResourceWithConfigure   = (*tagResource)(nil)
 	_ resource.ResourceWithImportState = (*tagResource)(nil)
+	_ resource.ResourceWithIdentity    = (*tagResource)(nil)
 	_ resource.ResourceWithModifyPlan  = (*tagResource)(nil)
 )
 
@@ -110,6 +111,7 @@ func getTag(ctx context.Context, c *api.Client, id int64) (*api.Tag, error) {
 }
 
 type tagResource struct {
+	identifiedByID
 	client *api.Client
 }
 
@@ -258,6 +260,7 @@ func (r *tagResource) Create(ctx context.Context, req resource.CreateRequest, re
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *tagResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -281,6 +284,7 @@ func (r *tagResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *tagResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -313,6 +317,7 @@ func (r *tagResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *tagResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -326,13 +331,4 @@ func (r *tagResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 	if err := r.client.Delete(ctx, objectPath(api.TagsPath, id)); err != nil && !api.IsNotFound(err) {
 		resp.Diagnostics.AddError("Error deleting tag", fmt.Sprintf("Could not delete tag %d: %s", id, err))
 	}
-}
-
-func (r *tagResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := parseImportID(req.ID)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid import ID", err.Error())
-		return
-	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }

@@ -91,12 +91,14 @@ Tools come from `mise.toml`: run commands through `mise exec --` (e.g.
 - Objects with an owner embed `ownerPermissionsModel` and merge
   `ownerPermissionsResourceAttributes` / `ownerPermissionsDataSourceAttributes`
   (`permissions.go`). Enums use `newIntEnum` (`enums.go`).
+- Resources embed `identifiedByID` (`identity.go`: identity and import) and have a
+  list resource in `list_resources.go`; add a case to `TestAccListResources`.
 - Acceptance tests use the helpers in `acctest_test.go` (unique names, destroy
   check). Cover create, update in place, import, deletion outside Terraform, and
   drift; the plan must be empty after every apply.
 - Examples in `examples/resources/<type>/` (`resource.tf`, `import.sh`,
-  `import-by-string-id.tf`) and `examples/data-sources/<type>/data-source.tf`,
-  then `make generate`.
+  `import-by-string-id.tf`), `examples/data-sources/<type>/data-source.tf` and
+  `examples/list-resources/<type>/list-resource.tfquery.hcl`, then `make generate`.
 
 ## Project Structure
 

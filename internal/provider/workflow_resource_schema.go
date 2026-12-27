@@ -10,6 +10,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -239,8 +240,23 @@ func workflowResourceSchema() schema.Schema {
 						"assign_view_groups":   workflowIDSet("IDs of groups to grant view permission on the document." + assignment),
 						"assign_change_users":  workflowIDSet("IDs of users to grant change (and view) permission on the document." + assignment),
 						"assign_change_groups": workflowIDSet("IDs of groups to grant change (and view) permission on the document." + assignment),
-						"assign_custom_fields": workflowIDSet("IDs of custom fields to add to the document, without a value " +
-							"(an existing value is kept). Assigning values is not supported by this provider version." + assignment),
+						"assign_custom_fields": workflowIDSet("IDs of custom fields to add to the document. Give them values with " +
+							"`assign_custom_fields_values`." + assignment),
+						"assign_custom_fields_values": schema.MapAttribute{
+							MarkdownDescription: "Values for the custom fields in `assign_custom_fields`, by custom field ID; put a reference " +
+								"in parentheses to use it as a key: `(paperless_custom_field.example.id) = \"value\"`. A value replaces the one " +
+								"the document has; a field without a value here is added empty, or keeps its value. " +
+								"The value depends on the `data_type` of the field and is checked when applying: a date is written as " +
+								"`YYYY-MM-DD`, a `monetary` amount as `12.30` or `EUR12.30`, a `select` option as its ID (not its label), and " +
+								"a `documentlink` as `jsonencode([12, 34])`. Placeholders are not supported." + assignment,
+							ElementType: types.StringType,
+							Optional:    true,
+							Validators: []validator.Map{
+								mapvalidator.NoNullValues(),
+								// The API turns an empty string into no value.
+								mapvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1)),
+							},
+						},
 						"remove_all_tags":           workflowBool("Remove all tags. Conflicts with `remove_tags`." + removal),
 						"remove_tags":               workflowIDSet("IDs of tags to remove." + removal),
 						"remove_all_correspondents": workflowBool("Remove the correspondent, whichever it is. Conflicts with `remove_correspondents`." + removal),

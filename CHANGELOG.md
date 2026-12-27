@@ -1,3 +1,30 @@
+## Unreleased
+
+- New resource `paperless_custom_field`: all data types, with the options of
+  select fields and the default currency of monetary fields. Select options keep
+  their IDs when others are added, removed or reordered, so documents keep their
+  values.
+- New resource `paperless_storage_path`: path template, matching, owner and
+  object permissions, like `paperless_document_type`. Placeholders in the old
+  syntax (`{title}`) are rejected, because Paperless-ngx rewrites them.
+- New resource `paperless_ocr_template`: zones to read from documents with the
+  same layout into custom fields, the title, archive serial number or created
+  date, with matching, owner and object permissions.
+- New data sources: `paperless_custom_field`, `paperless_custom_fields`,
+  `paperless_storage_path`, `paperless_storage_paths`, `paperless_mail_rule`,
+  `paperless_mail_rules`, `paperless_workflows` (without their
+  triggers and actions).
+- New list resources for every resource except the settings
+  (`paperless_config`, `paperless_ui_settings`): `terraform query` finds
+  existing objects and generates `import` blocks and configuration for them
+  (Terraform 1.14 or later). These resources can now also be imported by
+  `identity`.
+- `paperless_workflow`: new attribute `assign_custom_fields_values` to give the
+  assigned custom fields a value. Values are checked against the type of the
+  field, because Paperless-ngx fails to consume documents if they do not fit.
+  Values set in the web UI, which the provider used to drop when it updated a
+  workflow, now show up in the plan.
+
 ## 0.4.0
 
 - New resource `paperless_ui_settings`: settings of the web UI for one user

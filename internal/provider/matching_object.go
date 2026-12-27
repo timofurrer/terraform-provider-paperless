@@ -6,13 +6,13 @@ package provider
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	dsschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -28,10 +28,11 @@ import (
 	"github.com/timofurrer/terraform-provider-paperless/internal/api"
 )
 
-// Correspondents and document types are the same kind of object: a named
-// label with a matching rule and an owner with permissions, served by an
-// endpoint of its own. This file implements the resource, the data source
-// and the list data source once; matchingKind holds what differs.
+// Correspondents, document types and storage paths are the same kind of
+// object: a named label with a matching rule and an owner with permissions,
+// served by an endpoint of its own. This file implements the resource, the
+// data source and the list data source once; matchingKind holds what differs.
+// Storage paths are defined in storage_path.go.
 
 // matchingKind describes one kind of matching object.
 type matchingKind struct {
@@ -45,6 +46,12 @@ type matchingKind struct {
 	label string
 	// path is the API collection path.
 	path string
+	// newModel returns an empty model for the attributes of this kind.
+	newModel func() matchingObjectModel
+	// resourceAttributes and dataSourceAttributes are the attributes only
+	// this kind has, if any.
+	resourceAttributes   map[string]schema.Attribute
+	dataSourceAttributes map[string]dsschema.Attribute
 	// The schema descriptions of the resource, data source and list data source.
 	resourceDescription   string
 	dataSourceDescription string
@@ -56,6 +63,7 @@ var correspondentKind = matchingKind{
 	plural:   "correspondents",
 	label:    "correspondent",
 	path:     api.CorrespondentsPath,
+	newModel: func() matchingObjectModel { return &matchingModel{} },
 	resourceDescription: "Manages a [correspondent](https://docs.paperless-ngx.com/usage/#terms-and-definitions) in Paperless-ngx.\n\n" +
 		"A correspondent is the person or organization a document comes from or goes to: the bank that sent a statement, " +
 		"the tax office, an insurer. Every document has at most one. Paperless-ngx assigns a correspondent to new documents " +
@@ -81,6 +89,7 @@ var documentTypeKind = matchingKind{
 	plural:   "document_types",
 	label:    "document type",
 	path:     api.DocumentTypesPath,
+	newModel: func() matchingObjectModel { return &matchingModel{} },
 	resourceDescription: "Manages a [document type](https://docs.paperless-ngx.com/usage/#terms-and-definitions) in Paperless-ngx.\n\n" +
 		"A document type says what kind of document something is: invoice, contract, payslip, letter. Every document has " +
 		"at most one. Paperless-ngx assigns a document type to new documents automatically according to " +
@@ -101,6 +110,20 @@ var documentTypeKind = matchingKind{
 		"that were created outside of Terraform, e.g. in the web UI.",
 }
 
+// matchingObjectModel is the model of the resource and data sources of a kind:
+// matchingModel, or a struct that embeds it and adds attributes.
+type matchingObjectModel interface {
+	// common returns the attributes all kinds have.
+	common() *matchingModel
+	// toRequest converts the model into the request body for creating or
+	// updating the object.
+	toRequest(ctx context.Context) (api.MatchingObjectRequest, diag.Diagnostics)
+	// fromObject sets the model from an object read with ?full_perms=true.
+	// The current values of the model are the prior ones (from the plan or
+	// state), see ownerPermissionsModel.fromAPI.
+	fromObject(ctx context.Context, o api.MatchingObject) diag.Diagnostics
+}
+
 // matchingModel is the model of the correspondent and document type
 // resources and data sources.
 type matchingModel struct {
@@ -112,9 +135,9 @@ type matchingModel struct {
 	ownerPermissionsModel
 }
 
-// toRequest converts the model into the request body for creating or
-// updating the object.
-func (m matchingModel) toRequest(ctx context.Context) (api.MatchingObjectRequest, diag.Diagnostics) {
+func (m *matchingModel) common() *matchingModel { return m }
+
+func (m *matchingModel) toRequest(ctx context.Context) (api.MatchingObjectRequest, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	algorithm, d := matchingAlgorithmEnum.ToAPI(m.MatchingAlgorithm)
@@ -131,9 +154,7 @@ func (m matchingModel) toRequest(ctx context.Context) (api.MatchingObjectRequest
 	}, diags
 }
 
-// fromObject sets the model from an object read with ?full_perms=true. prior is
-// passed on to ownerPermissionsModel.fromAPI.
-func (m *matchingModel) fromObject(ctx context.Context, o api.MatchingObject, prior ownerPermissionsModel) diag.Diagnostics {
+func (m *matchingModel) fromObject(ctx context.Context, o api.MatchingObject) diag.Diagnostics {
 	var diags diag.Diagnostics
 
 	m.ID = types.Int64Value(o.ID)
@@ -143,7 +164,7 @@ func (m *matchingModel) fromObject(ctx context.Context, o api.MatchingObject, pr
 	diags.Append(d...)
 	m.MatchingAlgorithm = algorithm
 	m.IsInsensitive = types.BoolValue(o.IsInsensitive)
-	diags.Append(m.fromAPI(ctx, o.Ownership, prior)...)
+	diags.Append(m.fromAPI(ctx, o.Ownership, m.ownerPermissionsModel)...)
 	return diags
 }
 
@@ -162,9 +183,11 @@ var (
 	_ resource.Resource                = (*matchingResource)(nil)
 	_ resource.ResourceWithConfigure   = (*matchingResource)(nil)
 	_ resource.ResourceWithImportState = (*matchingResource)(nil)
+	_ resource.ResourceWithIdentity    = (*matchingResource)(nil)
 )
 
 type matchingResource struct {
+	identifiedByID
 	kind   matchingKind
 	client *api.Client
 }
@@ -222,6 +245,7 @@ func (r *matchingResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					Default:             booldefault.StaticBool(true),
 				},
 			},
+			r.kind.resourceAttributes,
 			ownerPermissionsResourceAttributes(label),
 		),
 	}
@@ -234,8 +258,8 @@ func (r *matchingResource) Configure(_ context.Context, req resource.ConfigureRe
 }
 
 func (r *matchingResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan matchingModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	plan := r.kind.newModel()
+	resp.Diagnostics.Append(req.Plan.Get(ctx, plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -249,7 +273,7 @@ func (r *matchingResource) Create(ctx context.Context, req resource.CreateReques
 	label := r.kind.label
 	var created api.MatchingObject
 	if err := r.client.Post(ctx, r.kind.path, body, &created); err != nil {
-		resp.Diagnostics.AddError(fmt.Sprintf("Error creating %s", label), fmt.Sprintf("Could not create %s %q: %s", label, plan.Name.ValueString(), err))
+		resp.Diagnostics.AddError(fmt.Sprintf("Error creating %s", label), fmt.Sprintf("Could not create %s %q: %s", label, plan.common().Name.ValueString(), err))
 		return
 	}
 	// Record the ID first, so the object is tracked (as tainted) if reading
@@ -262,41 +286,45 @@ func (r *matchingResource) Create(ctx context.Context, req resource.CreateReques
 		resp.Diagnostics.AddError(fmt.Sprintf("Error reading %s", label), fmt.Sprintf("Could not read %s %d after creating it: %s", label, created.ID, err))
 		return
 	}
-	resp.Diagnostics.Append(plan.fromObject(ctx, *obj, plan.ownerPermissionsModel)...)
+	resp.Diagnostics.Append(plan.fromObject(ctx, *obj)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *matchingResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state matchingModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	state := r.kind.newModel()
+	resp.Diagnostics.Append(req.State.Get(ctx, state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	label := r.kind.label
-	obj, err := getMatchingObject(ctx, r.client, r.kind.path, state.ID.ValueInt64())
+	id := state.common().ID.ValueInt64()
+	obj, err := getMatchingObject(ctx, r.client, r.kind.path, id)
 	if api.IsNotFound(err) {
 		resp.State.RemoveResource(ctx)
 		return
 	}
 	if err != nil {
-		resp.Diagnostics.AddError(fmt.Sprintf("Error reading %s", label), fmt.Sprintf("Could not read %s %d: %s", label, state.ID.ValueInt64(), err))
+		resp.Diagnostics.AddError(fmt.Sprintf("Error reading %s", label), fmt.Sprintf("Could not read %s %d: %s", label, id, err))
 		return
 	}
-	resp.Diagnostics.Append(state.fromObject(ctx, *obj, state.ownerPermissionsModel)...)
+	resp.Diagnostics.Append(state.fromObject(ctx, *obj)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *matchingResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan, state matchingModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	plan := r.kind.newModel()
+	var stateID types.Int64
+	resp.Diagnostics.Append(req.Plan.Get(ctx, plan)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &stateID)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -310,7 +338,7 @@ func (r *matchingResource) Update(ctx context.Context, req resource.UpdateReques
 	}
 
 	label := r.kind.label
-	id := state.ID.ValueInt64()
+	id := stateID.ValueInt64()
 	if err := r.client.Patch(ctx, objectPath(r.kind.path, id), body, nil); err != nil {
 		resp.Diagnostics.AddError(fmt.Sprintf("Error updating %s", label), fmt.Sprintf("Could not update %s %d: %s", label, id, err))
 		return
@@ -321,40 +349,33 @@ func (r *matchingResource) Update(ctx context.Context, req resource.UpdateReques
 		resp.Diagnostics.AddError(fmt.Sprintf("Error reading %s", label), fmt.Sprintf("Could not read %s %d after updating it: %s", label, id, err))
 		return
 	}
-	resp.Diagnostics.Append(plan.fromObject(ctx, *obj, plan.ownerPermissionsModel)...)
+	resp.Diagnostics.Append(plan.fromObject(ctx, *obj)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *matchingResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state matchingModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	var stateID types.Int64
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &stateID)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	id := state.ID.ValueInt64()
+	id := stateID.ValueInt64()
 	if err := r.client.Delete(ctx, objectPath(r.kind.path, id)); err != nil && !api.IsNotFound(err) {
 		resp.Diagnostics.AddError(fmt.Sprintf("Error deleting %s", r.kind.label), fmt.Sprintf("Could not delete %s %d: %s", r.kind.label, id, err))
 	}
 }
 
-func (r *matchingResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := parseImportID(req.ID)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid import ID", err.Error())
-		return
-	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
-}
-
 // ---- data source ----
 
-// matchingDataSourceAttributes returns the computed attributes of the object,
-// shared by the single-object and the list data source.
-func matchingDataSourceAttributes(label string) map[string]dsschema.Attribute {
+// computedAttributes returns the computed attributes of the object, shared by
+// the single-object and the list data source.
+func (k matchingKind) computedAttributes() map[string]dsschema.Attribute {
+	label := k.label
 	return mergeAttributes(
 		map[string]dsschema.Attribute{
 			"id": dsschema.Int64Attribute{
@@ -379,6 +400,7 @@ func matchingDataSourceAttributes(label string) map[string]dsschema.Attribute {
 				Computed:            true,
 			},
 		},
+		k.dataSourceAttributes,
 		ownerPermissionsDataSourceAttributes(label),
 	)
 }
@@ -409,7 +431,7 @@ func (d *matchingDataSource) Metadata(_ context.Context, req datasource.Metadata
 
 func (d *matchingDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	label := d.kind.label
-	attrs := matchingDataSourceAttributes(label)
+	attrs := d.kind.computedAttributes()
 	attrs["name"] = dsschema.StringAttribute{
 		MarkdownDescription: fmt.Sprintf("Exact name of the %s (case-sensitive).", label),
 		Required:            true,
@@ -438,12 +460,13 @@ func (d *matchingDataSource) Configure(_ context.Context, req datasource.Configu
 }
 
 func (d *matchingDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
-	var config matchingModel
-	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	model := d.kind.newModel()
+	resp.Diagnostics.Append(req.Config.Get(ctx, model)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
+	config := model.common()
 	name := config.Name.ValueString()
 	query := api.FullPerms()
 	query.Set("name__iexact", name)
@@ -458,12 +481,12 @@ func (d *matchingDataSource) Read(ctx context.Context, req datasource.ReadReques
 		return !ownerSet || (o.Owner != nil && *o.Owner == owner)
 	})
 	if err != nil {
-		resp.Diagnostics.AddError(fmt.Sprintf("Error looking up %s", d.kind.label), d.kind.lookupError(name, ownerSet, owner, err))
+		resp.Diagnostics.AddError(fmt.Sprintf("Error looking up %s", d.kind.label), ownedLookupError(d.kind.label, name, ownerSet, owner, err))
 		return
 	}
 
-	var state matchingModel
-	resp.Diagnostics.Append(state.fromObject(ctx, *obj, ownerPermissionsModel{})...)
+	state := d.kind.newModel()
+	resp.Diagnostics.Append(state.fromObject(ctx, *obj)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -479,22 +502,6 @@ func capitalize(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
-}
-
-// lookupError explains why the data source found no single object.
-func (k matchingKind) lookupError(name string, ownerSet bool, owner int64, err error) string {
-	what := fmt.Sprintf("%s named %q", k.label, name)
-	if ownerSet {
-		what += fmt.Sprintf(" owned by user %d", owner)
-	}
-	switch {
-	case errors.Is(err, api.ErrNotFound):
-		return fmt.Sprintf("No %s found. Names are case-sensitive, and only %s the provider's user may view are found.", what, k.pluralLabel())
-	case errors.Is(err, api.ErrMultipleFound):
-		return fmt.Sprintf("More than one %s found: %s names are only unique per owner. Set owner to the ID of the user who owns the %s.", what, k.label, k.label)
-	default:
-		return fmt.Sprintf("Could not look up %s: %s", what, err)
-	}
 }
 
 // ---- list data source ----
@@ -531,7 +538,7 @@ func (d *matchingListDataSource) Schema(_ context.Context, _ datasource.SchemaRe
 				MarkdownDescription: fmt.Sprintf("The %s, sorted by name (then ID).", d.kind.pluralLabel()),
 				Computed:            true,
 				NestedObject: dsschema.NestedAttributeObject{
-					Attributes: matchingDataSourceAttributes(d.kind.label),
+					Attributes: d.kind.computedAttributes(),
 				},
 			},
 		},
@@ -554,12 +561,20 @@ func (d *matchingListDataSource) Read(ctx context.Context, _ datasource.ReadRequ
 		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
 	})
 
-	models := make([]matchingModel, len(objects))
-	for i, o := range objects {
-		resp.Diagnostics.Append(models[i].fromObject(ctx, o, ownerPermissionsModel{})...)
+	elemType := types.ObjectType{AttrTypes: map[string]attr.Type{}}
+	for name, a := range d.kind.computedAttributes() {
+		elemType.AttrTypes[name] = a.GetType()
+	}
+	elems := make([]attr.Value, 0, len(objects))
+	for _, o := range objects {
+		model := d.kind.newModel()
+		resp.Diagnostics.Append(model.fromObject(ctx, o)...)
+		elem, diags := types.ObjectValueFrom(ctx, elemType.AttrTypes, model)
+		resp.Diagnostics.Append(diags...)
+		elems = append(elems, elem)
 	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(d.kind.plural), models)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(d.kind.plural), types.ListValueMust(elemType, elems))...)
 }

@@ -102,13 +102,17 @@ resource "paperless_workflow" "scanned_invoices" {
 }
 
 # Remind about documents whose "Due date" custom field is a week away.
+data "paperless_custom_field" "due_date" {
+  name = "Due date"
+}
+
 resource "paperless_workflow" "due_soon" {
   name = "Due in a week"
 
   trigger {
     type                       = "scheduled"
     schedule_date_field        = "custom_field"
-    schedule_date_custom_field = 2 # ID of the date custom field "Due date"
+    schedule_date_custom_field = data.paperless_custom_field.due_date.id
     schedule_offset_days       = -7
     filter_has_tags            = [paperless_tag.invoice.id]
   }
@@ -157,7 +161,8 @@ Optional:
 - `assign_change_groups` (Set of Number) IDs of groups to grant change (and view) permission on the document. Only for `assignment` actions.
 - `assign_change_users` (Set of Number) IDs of users to grant change (and view) permission on the document. Only for `assignment` actions.
 - `assign_correspondent` (Number) ID of the correspondent to set. Only for `assignment` actions.
-- `assign_custom_fields` (Set of Number) IDs of custom fields to add to the document, without a value (an existing value is kept). Assigning values is not supported by this provider version. Only for `assignment` actions.
+- `assign_custom_fields` (Set of Number) IDs of custom fields to add to the document. Give them values with `assign_custom_fields_values`. Only for `assignment` actions.
+- `assign_custom_fields_values` (Map of String) Values for the custom fields in `assign_custom_fields`, by custom field ID; put a reference in parentheses to use it as a key: `(paperless_custom_field.example.id) = "value"`. A value replaces the one the document has; a field without a value here is added empty, or keeps its value. The value depends on the `data_type` of the field and is checked when applying: a date is written as `YYYY-MM-DD`, a `monetary` amount as `12.30` or `EUR12.30`, a `select` option as its ID (not its label), and a `documentlink` as `jsonencode([12, 34])`. Placeholders are not supported. Only for `assignment` actions.
 - `assign_document_type` (Number) ID of the document type to set. Only for `assignment` actions.
 - `assign_owner` (Number) ID of the user to make the owner of the document. Only for `assignment` actions.
 - `assign_storage_path` (Number) ID of the storage path to set. Only for `assignment` actions.

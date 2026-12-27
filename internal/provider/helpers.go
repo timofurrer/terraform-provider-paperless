@@ -5,6 +5,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -94,4 +95,22 @@ func parseImportID(id string) (int64, error) {
 // objectPath returns the API path of a single object, e.g. "/tags/12/".
 func objectPath(collection string, id int64) string {
 	return fmt.Sprintf("%s%d/", collection, id)
+}
+
+// ownedLookupError explains why a data source found no single object by name,
+// for objects whose names are unique per owner. label is what the object is
+// called, e.g. "document type".
+func ownedLookupError(label, name string, ownerSet bool, owner int64, err error) string {
+	what := fmt.Sprintf("%s named %q", label, name)
+	if ownerSet {
+		what += fmt.Sprintf(" owned by user %d", owner)
+	}
+	switch {
+	case errors.Is(err, api.ErrNotFound):
+		return fmt.Sprintf("No %s found. Names are case-sensitive, and only %ss the provider's user may view are found.", what, label)
+	case errors.Is(err, api.ErrMultipleFound):
+		return fmt.Sprintf("More than one %s found: %s names are only unique per owner. Set owner to the ID of the user who owns the %s.", what, label, label)
+	default:
+		return fmt.Sprintf("Could not look up %s: %s", what, err)
+	}
 }

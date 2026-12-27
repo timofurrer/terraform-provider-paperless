@@ -31,6 +31,7 @@ var (
 	_ resource.Resource                = (*savedViewResource)(nil)
 	_ resource.ResourceWithConfigure   = (*savedViewResource)(nil)
 	_ resource.ResourceWithImportState = (*savedViewResource)(nil)
+	_ resource.ResourceWithIdentity    = (*savedViewResource)(nil)
 )
 
 // The dashboard and sidebar flags (show_on_dashboard, show_in_sidebar) are
@@ -256,6 +257,7 @@ func getSavedView(ctx context.Context, c *api.Client, id int64) (*api.SavedView,
 }
 
 type savedViewResource struct {
+	identifiedByID
 	client *api.Client
 }
 
@@ -484,6 +486,7 @@ func (r *savedViewResource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *savedViewResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -507,6 +510,7 @@ func (r *savedViewResource) Read(ctx context.Context, req resource.ReadRequest, 
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *savedViewResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -539,6 +543,7 @@ func (r *savedViewResource) Update(ctx context.Context, req resource.UpdateReque
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *savedViewResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -552,13 +557,4 @@ func (r *savedViewResource) Delete(ctx context.Context, req resource.DeleteReque
 	if err := r.client.Delete(ctx, objectPath(api.SavedViewsPath, id)); err != nil && !api.IsNotFound(err) {
 		resp.Diagnostics.AddError("Error deleting saved view", fmt.Sprintf("Could not delete saved view %d: %s", id, err))
 	}
-}
-
-func (r *savedViewResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := parseImportID(req.ID)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid import ID", err.Error())
-		return
-	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }

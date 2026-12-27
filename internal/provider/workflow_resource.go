@@ -19,6 +19,7 @@ var (
 	_ resource.Resource                   = (*workflowResource)(nil)
 	_ resource.ResourceWithConfigure      = (*workflowResource)(nil)
 	_ resource.ResourceWithImportState    = (*workflowResource)(nil)
+	_ resource.ResourceWithIdentity       = (*workflowResource)(nil)
 	_ resource.ResourceWithValidateConfig = (*workflowResource)(nil)
 )
 
@@ -26,6 +27,7 @@ var (
 // workflow_resource_schema.go, the conversion from and to the API in
 // workflow_model.go and the validation in workflow_validate.go.
 type workflowResource struct {
+	identifiedByID
 	client *api.Client
 }
 
@@ -52,7 +54,7 @@ func (r *workflowResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 
-	body, diags := plan.toAPI(ctx)
+	body, diags := r.request(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -68,6 +70,7 @@ func (r *workflowResource) Create(ctx context.Context, req resource.CreateReques
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), types.Int64Value(id))...)
 
 	resp.Diagnostics.Append(r.readInto(ctx, id, plan, &resp.State, "creating")...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *workflowResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -93,6 +96,7 @@ func (r *workflowResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *workflowResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -103,7 +107,7 @@ func (r *workflowResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 
-	body, diags := plan.toAPI(ctx)
+	body, diags := r.request(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -116,6 +120,7 @@ func (r *workflowResource) Update(ctx context.Context, req resource.UpdateReques
 	}
 
 	resp.Diagnostics.Append(r.readInto(ctx, id, plan, &resp.State, "updating")...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *workflowResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -130,13 +135,16 @@ func (r *workflowResource) Delete(ctx context.Context, req resource.DeleteReques
 	}
 }
 
-func (r *workflowResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := parseImportID(req.ID)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid import ID", err.Error())
-		return
+// request converts the plan into the request for creating or updating the
+// workflow.
+func (r *workflowResource) request(ctx context.Context, plan workflowResourceModel) (api.Workflow, diag.Diagnostics) {
+	body, diags := plan.toAPI(ctx)
+	values, d := workflowCustomFieldValues(ctx, r.client, plan.Actions)
+	diags.Append(d...)
+	for i := range body.Actions {
+		body.Actions[i].AssignCustomFieldsValues = values[i]
 	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), types.Int64Value(id))...)
+	return body, diags
 }
 
 // readInto reads the workflow back after create or update and stores it in

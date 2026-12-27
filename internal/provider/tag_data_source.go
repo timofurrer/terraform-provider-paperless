@@ -5,8 +5,6 @@ package provider
 
 import (
 	"context"
-	"errors"
-	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -133,7 +131,7 @@ func (d *tagDataSource) Read(ctx context.Context, req datasource.ReadRequest, re
 		return !ownerSet || (t.Owner != nil && *t.Owner == owner)
 	})
 	if err != nil {
-		resp.Diagnostics.AddError("Error looking up tag", tagLookupError(name, ownerSet, owner, err))
+		resp.Diagnostics.AddError("Error looking up tag", ownedLookupError("tag", name, ownerSet, owner, err))
 		return
 	}
 
@@ -143,20 +141,4 @@ func (d *tagDataSource) Read(ctx context.Context, req datasource.ReadRequest, re
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
-}
-
-// tagLookupError explains why the data source found no single tag.
-func tagLookupError(name string, ownerSet bool, owner int64, err error) string {
-	what := fmt.Sprintf("tag named %q", name)
-	if ownerSet {
-		what += fmt.Sprintf(" owned by user %d", owner)
-	}
-	switch {
-	case errors.Is(err, api.ErrNotFound):
-		return fmt.Sprintf("No %s found. Names are case-sensitive, and only tags the provider's user may view are found.", what)
-	case errors.Is(err, api.ErrMultipleFound):
-		return fmt.Sprintf("More than one %s found: tag names are only unique per owner. Set owner to the ID of the user who owns the tag.", what)
-	default:
-		return fmt.Sprintf("Could not look up %s: %s", what, err)
-	}
 }

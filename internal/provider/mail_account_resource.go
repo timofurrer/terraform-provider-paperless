@@ -27,6 +27,7 @@ var (
 	_ resource.Resource                = (*mailAccountResource)(nil)
 	_ resource.ResourceWithConfigure   = (*mailAccountResource)(nil)
 	_ resource.ResourceWithImportState = (*mailAccountResource)(nil)
+	_ resource.ResourceWithIdentity    = (*mailAccountResource)(nil)
 	_ resource.ResourceWithModifyPlan  = (*mailAccountResource)(nil)
 )
 
@@ -112,6 +113,7 @@ func getMailAccount(ctx context.Context, c *api.Client, id int64) (*api.MailAcco
 }
 
 type mailAccountResource struct {
+	identifiedByID
 	client *api.Client
 }
 
@@ -287,6 +289,7 @@ func (r *mailAccountResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *mailAccountResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -324,6 +327,7 @@ func (r *mailAccountResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *mailAccountResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -365,6 +369,7 @@ func (r *mailAccountResource) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, newState)...)
+	resp.Diagnostics.Append(setIdentity(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *mailAccountResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -379,13 +384,4 @@ func (r *mailAccountResource) Delete(ctx context.Context, req resource.DeleteReq
 	if err := r.client.Delete(ctx, objectPath(api.MailAccountsPath, id)); err != nil && !api.IsNotFound(err) {
 		resp.Diagnostics.AddError("Error deleting mail account", fmt.Sprintf("Could not delete mail account %d: %s", id, err))
 	}
-}
-
-func (r *mailAccountResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := parseImportID(req.ID)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid import ID", err.Error())
-		return
-	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }

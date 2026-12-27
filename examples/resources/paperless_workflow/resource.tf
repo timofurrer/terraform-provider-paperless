@@ -57,13 +57,17 @@ resource "paperless_workflow" "scanned_invoices" {
 }
 
 # Remind about documents whose "Due date" custom field is a week away.
+data "paperless_custom_field" "due_date" {
+  name = "Due date"
+}
+
 resource "paperless_workflow" "due_soon" {
   name = "Due in a week"
 
   trigger {
     type                       = "scheduled"
     schedule_date_field        = "custom_field"
-    schedule_date_custom_field = 2 # ID of the date custom field "Due date"
+    schedule_date_custom_field = data.paperless_custom_field.due_date.id
     schedule_offset_days       = -7
     filter_has_tags            = [paperless_tag.invoice.id]
   }

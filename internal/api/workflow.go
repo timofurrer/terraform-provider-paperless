@@ -68,46 +68,47 @@ type WorkflowTrigger struct {
 }
 
 // WorkflowAction is one action of a workflow. Actions run in list order.
-//
-// assign_custom_fields_values is not modelled: it is never sent (the server
-// default is no values) and ignored when reading.
 type WorkflowAction struct {
-	ID                      int64                  `json:"id,omitempty"`
-	Type                    int64                  `json:"type"`
-	AssignTitle             *string                `json:"assign_title,omitempty"`
-	AssignTags              []int64                `json:"assign_tags"`
-	AssignCorrespondent     *int64                 `json:"assign_correspondent,omitempty"`
-	AssignDocumentType      *int64                 `json:"assign_document_type,omitempty"`
-	AssignStoragePath       *int64                 `json:"assign_storage_path,omitempty"`
-	AssignOwner             *int64                 `json:"assign_owner,omitempty"`
-	AssignViewUsers         []int64                `json:"assign_view_users"`
-	AssignViewGroups        []int64                `json:"assign_view_groups"`
-	AssignChangeUsers       []int64                `json:"assign_change_users"`
-	AssignChangeGroups      []int64                `json:"assign_change_groups"`
-	AssignCustomFields      []int64                `json:"assign_custom_fields"`
-	RemoveAllTags           bool                   `json:"remove_all_tags"`
-	RemoveTags              []int64                `json:"remove_tags"`
-	RemoveAllCorrespondents bool                   `json:"remove_all_correspondents"`
-	RemoveCorrespondents    []int64                `json:"remove_correspondents"`
-	RemoveAllDocumentTypes  bool                   `json:"remove_all_document_types"`
-	RemoveDocumentTypes     []int64                `json:"remove_document_types"`
-	RemoveAllStoragePaths   bool                   `json:"remove_all_storage_paths"`
-	RemoveStoragePaths      []int64                `json:"remove_storage_paths"`
-	RemoveCustomFields      []int64                `json:"remove_custom_fields"`
-	RemoveAllCustomFields   bool                   `json:"remove_all_custom_fields"`
-	RemoveAllOwners         bool                   `json:"remove_all_owners"`
-	RemoveOwners            []int64                `json:"remove_owners"`
-	RemoveAllPermissions    bool                   `json:"remove_all_permissions"`
-	RemoveViewUsers         []int64                `json:"remove_view_users"`
-	RemoveViewGroups        []int64                `json:"remove_view_groups"`
-	RemoveChangeUsers       []int64                `json:"remove_change_users"`
-	RemoveChangeGroups      []int64                `json:"remove_change_groups"`
-	Email                   *WorkflowActionEmail   `json:"email,omitempty"`
-	Webhook                 *WorkflowActionWebhook `json:"webhook,omitempty"`
-	Passwords               []string               `json:"passwords,omitempty"`
-	AISuggestionFields      []string               `json:"ai_suggestion_fields,omitempty"`
-	AICreateMissing         bool                   `json:"ai_create_missing"`
-	AIOverwriteExisting     bool                   `json:"ai_overwrite_existing"`
+	ID                  int64   `json:"id,omitempty"`
+	Type                int64   `json:"type"`
+	AssignTitle         *string `json:"assign_title,omitempty"`
+	AssignTags          []int64 `json:"assign_tags"`
+	AssignCorrespondent *int64  `json:"assign_correspondent,omitempty"`
+	AssignDocumentType  *int64  `json:"assign_document_type,omitempty"`
+	AssignStoragePath   *int64  `json:"assign_storage_path,omitempty"`
+	AssignOwner         *int64  `json:"assign_owner,omitempty"`
+	AssignViewUsers     []int64 `json:"assign_view_users"`
+	AssignViewGroups    []int64 `json:"assign_view_groups"`
+	AssignChangeUsers   []int64 `json:"assign_change_users"`
+	AssignChangeGroups  []int64 `json:"assign_change_groups"`
+	AssignCustomFields  []int64 `json:"assign_custom_fields"`
+	// AssignCustomFieldsValues are the values of AssignCustomFields by custom
+	// field ID. Omitted when empty: the server default is {}, and null makes
+	// it fail when the workflow runs.
+	AssignCustomFieldsValues map[string]json.RawMessage `json:"assign_custom_fields_values,omitempty"`
+	RemoveAllTags            bool                       `json:"remove_all_tags"`
+	RemoveTags               []int64                    `json:"remove_tags"`
+	RemoveAllCorrespondents  bool                       `json:"remove_all_correspondents"`
+	RemoveCorrespondents     []int64                    `json:"remove_correspondents"`
+	RemoveAllDocumentTypes   bool                       `json:"remove_all_document_types"`
+	RemoveDocumentTypes      []int64                    `json:"remove_document_types"`
+	RemoveAllStoragePaths    bool                       `json:"remove_all_storage_paths"`
+	RemoveStoragePaths       []int64                    `json:"remove_storage_paths"`
+	RemoveCustomFields       []int64                    `json:"remove_custom_fields"`
+	RemoveAllCustomFields    bool                       `json:"remove_all_custom_fields"`
+	RemoveAllOwners          bool                       `json:"remove_all_owners"`
+	RemoveOwners             []int64                    `json:"remove_owners"`
+	RemoveAllPermissions     bool                       `json:"remove_all_permissions"`
+	RemoveViewUsers          []int64                    `json:"remove_view_users"`
+	RemoveViewGroups         []int64                    `json:"remove_view_groups"`
+	RemoveChangeUsers        []int64                    `json:"remove_change_users"`
+	RemoveChangeGroups       []int64                    `json:"remove_change_groups"`
+	Email                    *WorkflowActionEmail       `json:"email,omitempty"`
+	Webhook                  *WorkflowActionWebhook     `json:"webhook,omitempty"`
+	Passwords                []string                   `json:"passwords,omitempty"`
+	AISuggestionFields       []string                   `json:"ai_suggestion_fields,omitempty"`
+	AICreateMissing          bool                       `json:"ai_create_missing"`
+	AIOverwriteExisting      bool                       `json:"ai_overwrite_existing"`
 }
 
 // WorkflowActionEmail holds the settings of an e-mail action.
@@ -173,8 +174,25 @@ func (c *Client) GetWorkflow(ctx context.Context, id int64) (*Workflow, error) {
 	if err := c.Get(ctx, WorkflowPath(id), nil, &wf); err != nil {
 		return nil, err
 	}
-	sort.SliceStable(wf.Triggers, func(i, j int) bool { return wf.Triggers[i].ID < wf.Triggers[j].ID })
+	wf.sortTriggers()
 	return &wf, nil
+}
+
+// ListWorkflows fetches all workflows, with the triggers and actions in the
+// same order as GetWorkflow.
+func (c *Client) ListWorkflows(ctx context.Context) ([]Workflow, error) {
+	workflows, err := ListAll[Workflow](ctx, c, WorkflowsPath, nil)
+	if err != nil {
+		return nil, err
+	}
+	for i := range workflows {
+		workflows[i].sortTriggers()
+	}
+	return workflows, nil
+}
+
+func (wf *Workflow) sortTriggers() {
+	sort.SliceStable(wf.Triggers, func(i, j int) bool { return wf.Triggers[i].ID < wf.Triggers[j].ID })
 }
 
 // workflowWrites serializes the workflow writes of this process.

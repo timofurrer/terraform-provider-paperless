@@ -23,9 +23,9 @@ import (
 	"github.com/timofurrer/terraform-provider-paperless/internal/api"
 )
 
-// The correspondent and document type tests are the same tests run against
-// both kinds of object; the Test... functions at the end of this file pick
-// the kind.
+// The correspondent, document type and storage path tests are the same tests
+// run against each kind of object; the Test... functions at the end of this file
+// and in storage_path_test.go pick the kind.
 
 // testAccKind is what differs between the kinds in the tests.
 type testAccKind struct {
@@ -40,6 +40,9 @@ type testAccKind struct {
 	errLabel      string
 	newResource   func() resource.Resource
 	newDataSource func() datasource.DataSource
+	// storagePath is the path attribute, which storage paths require and the
+	// other kinds do not have.
+	storagePath string
 }
 
 var (
@@ -56,13 +59,24 @@ var (
 func (k testAccKind) addr() string { return k.resourceType + ".test" }
 
 func (k testAccKind) config(body string) string {
-	return testAccProviderConfig + fmt.Sprintf("\nresource %q \"test\" {\n%s\n}\n", k.resourceType, body)
+	return testAccProviderConfig + fmt.Sprintf("\nresource %q \"test\" {\n%s\n%s\n}\n", k.resourceType, body, k.requiredConfig())
+}
+
+// requiredConfig returns the required attributes besides name.
+func (k testAccKind) requiredConfig() string {
+	if k.storagePath == "" {
+		return ""
+	}
+	return fmt.Sprintf("path = %q", k.storagePath)
 }
 
 // create creates an object through the API, outside of Terraform, and
 // deletes it after the test unless Terraform did already.
 func (k testAccKind) create(t *testing.T, c *api.Client, body map[string]any) int64 {
 	t.Helper()
+	if k.storagePath != "" {
+		body["path"] = k.storagePath
+	}
 	var o api.MatchingObject
 	if err := c.Post(t.Context(), k.path, body, &o); err != nil {
 		t.Fatalf("creating %s: %s", k.errLabel, err)
@@ -658,18 +672,20 @@ resource %[6]q "test" {
   owner              = %[2]d
   view_users         = [%[3]d]
   change_groups      = [%[4]d]
+  %[7]s
 }
 
 resource %[6]q "upper" {
   name  = %[5]q
   owner = %[2]d
+  %[7]s
 }
 
 data %[6]q "test" {
   name       = %[6]s.test.name
   depends_on = [%[6]s.test, %[6]s.upper]
 }
-`, name, daily, other, family, strings.ToUpper(name), k.resourceType)
+`, name, daily, other, family, strings.ToUpper(name), k.resourceType, k.requiredConfig())
 
 	same := func(attr string) statecheck.StateCheck {
 		return statecheck.CompareValuePairs(ds, tfjsonpath.New(attr), res, tfjsonpath.New(attr), compare.ValuesSame())
