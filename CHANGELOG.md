@@ -4,7 +4,11 @@
   select fields and the default currency of monetary fields. Select options keep
   their IDs when others are added, removed or reordered, so documents keep their
   values.
-- New data sources: `paperless_custom_field`, `paperless_custom_fields`.
+- New resource `paperless_storage_path`: path template, matching, owner and
+  object permissions, like `paperless_document_type`. Placeholders in the old
+  syntax (`{title}`) are rejected, because Paperless-ngx rewrites them.
+- New data sources: `paperless_custom_field`, `paperless_custom_fields`,
+  `paperless_storage_path`, `paperless_storage_paths`.
 - `paperless_workflow`: new attribute `assign_custom_fields_values` to give the
   assigned custom fields a value. Values are checked against the type of the
   field, because Paperless-ngx fails to consume documents if they do not fit.
