@@ -52,7 +52,7 @@ func (r *workflowResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 
-	body, diags := plan.toAPI(ctx)
+	body, diags := r.request(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -103,7 +103,7 @@ func (r *workflowResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 
-	body, diags := plan.toAPI(ctx)
+	body, diags := r.request(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -137,6 +137,18 @@ func (r *workflowResource) ImportState(ctx context.Context, req resource.ImportS
 		return
 	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), types.Int64Value(id))...)
+}
+
+// request converts the plan into the request for creating or updating the
+// workflow.
+func (r *workflowResource) request(ctx context.Context, plan workflowResourceModel) (api.Workflow, diag.Diagnostics) {
+	body, diags := plan.toAPI(ctx)
+	values, d := workflowCustomFieldValues(ctx, r.client, plan.Actions)
+	diags.Append(d...)
+	for i := range body.Actions {
+		body.Actions[i].AssignCustomFieldsValues = values[i]
+	}
+	return body, diags
 }
 
 // readInto reads the workflow back after create or update and stores it in

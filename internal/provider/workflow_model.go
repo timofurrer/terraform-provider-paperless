@@ -71,41 +71,42 @@ type workflowTriggerModel struct {
 
 // workflowActionModel is one action block.
 type workflowActionModel struct {
-	Type                    types.String `tfsdk:"type"`
-	AssignTitle             types.String `tfsdk:"assign_title"`
-	AssignTags              types.Set    `tfsdk:"assign_tags"`
-	AssignCorrespondent     types.Int64  `tfsdk:"assign_correspondent"`
-	AssignDocumentType      types.Int64  `tfsdk:"assign_document_type"`
-	AssignStoragePath       types.Int64  `tfsdk:"assign_storage_path"`
-	AssignOwner             types.Int64  `tfsdk:"assign_owner"`
-	AssignViewUsers         types.Set    `tfsdk:"assign_view_users"`
-	AssignViewGroups        types.Set    `tfsdk:"assign_view_groups"`
-	AssignChangeUsers       types.Set    `tfsdk:"assign_change_users"`
-	AssignChangeGroups      types.Set    `tfsdk:"assign_change_groups"`
-	AssignCustomFields      types.Set    `tfsdk:"assign_custom_fields"`
-	RemoveAllTags           types.Bool   `tfsdk:"remove_all_tags"`
-	RemoveTags              types.Set    `tfsdk:"remove_tags"`
-	RemoveAllCorrespondents types.Bool   `tfsdk:"remove_all_correspondents"`
-	RemoveCorrespondents    types.Set    `tfsdk:"remove_correspondents"`
-	RemoveAllDocumentTypes  types.Bool   `tfsdk:"remove_all_document_types"`
-	RemoveDocumentTypes     types.Set    `tfsdk:"remove_document_types"`
-	RemoveAllStoragePaths   types.Bool   `tfsdk:"remove_all_storage_paths"`
-	RemoveStoragePaths      types.Set    `tfsdk:"remove_storage_paths"`
-	RemoveAllCustomFields   types.Bool   `tfsdk:"remove_all_custom_fields"`
-	RemoveCustomFields      types.Set    `tfsdk:"remove_custom_fields"`
-	RemoveAllOwners         types.Bool   `tfsdk:"remove_all_owners"`
-	RemoveOwners            types.Set    `tfsdk:"remove_owners"`
-	RemoveAllPermissions    types.Bool   `tfsdk:"remove_all_permissions"`
-	RemoveViewUsers         types.Set    `tfsdk:"remove_view_users"`
-	RemoveViewGroups        types.Set    `tfsdk:"remove_view_groups"`
-	RemoveChangeUsers       types.Set    `tfsdk:"remove_change_users"`
-	RemoveChangeGroups      types.Set    `tfsdk:"remove_change_groups"`
-	Email                   types.Object `tfsdk:"email"`
-	Webhook                 types.Object `tfsdk:"webhook"`
-	Passwords               types.List   `tfsdk:"passwords"`
-	AISuggestionFields      types.Set    `tfsdk:"ai_suggestion_fields"`
-	AICreateMissing         types.Bool   `tfsdk:"ai_create_missing"`
-	AIOverwriteExisting     types.Bool   `tfsdk:"ai_overwrite_existing"`
+	Type                     types.String `tfsdk:"type"`
+	AssignTitle              types.String `tfsdk:"assign_title"`
+	AssignTags               types.Set    `tfsdk:"assign_tags"`
+	AssignCorrespondent      types.Int64  `tfsdk:"assign_correspondent"`
+	AssignDocumentType       types.Int64  `tfsdk:"assign_document_type"`
+	AssignStoragePath        types.Int64  `tfsdk:"assign_storage_path"`
+	AssignOwner              types.Int64  `tfsdk:"assign_owner"`
+	AssignViewUsers          types.Set    `tfsdk:"assign_view_users"`
+	AssignViewGroups         types.Set    `tfsdk:"assign_view_groups"`
+	AssignChangeUsers        types.Set    `tfsdk:"assign_change_users"`
+	AssignChangeGroups       types.Set    `tfsdk:"assign_change_groups"`
+	AssignCustomFields       types.Set    `tfsdk:"assign_custom_fields"`
+	AssignCustomFieldsValues types.Map    `tfsdk:"assign_custom_fields_values"`
+	RemoveAllTags            types.Bool   `tfsdk:"remove_all_tags"`
+	RemoveTags               types.Set    `tfsdk:"remove_tags"`
+	RemoveAllCorrespondents  types.Bool   `tfsdk:"remove_all_correspondents"`
+	RemoveCorrespondents     types.Set    `tfsdk:"remove_correspondents"`
+	RemoveAllDocumentTypes   types.Bool   `tfsdk:"remove_all_document_types"`
+	RemoveDocumentTypes      types.Set    `tfsdk:"remove_document_types"`
+	RemoveAllStoragePaths    types.Bool   `tfsdk:"remove_all_storage_paths"`
+	RemoveStoragePaths       types.Set    `tfsdk:"remove_storage_paths"`
+	RemoveAllCustomFields    types.Bool   `tfsdk:"remove_all_custom_fields"`
+	RemoveCustomFields       types.Set    `tfsdk:"remove_custom_fields"`
+	RemoveAllOwners          types.Bool   `tfsdk:"remove_all_owners"`
+	RemoveOwners             types.Set    `tfsdk:"remove_owners"`
+	RemoveAllPermissions     types.Bool   `tfsdk:"remove_all_permissions"`
+	RemoveViewUsers          types.Set    `tfsdk:"remove_view_users"`
+	RemoveViewGroups         types.Set    `tfsdk:"remove_view_groups"`
+	RemoveChangeUsers        types.Set    `tfsdk:"remove_change_users"`
+	RemoveChangeGroups       types.Set    `tfsdk:"remove_change_groups"`
+	Email                    types.Object `tfsdk:"email"`
+	Webhook                  types.Object `tfsdk:"webhook"`
+	Passwords                types.List   `tfsdk:"passwords"`
+	AISuggestionFields       types.Set    `tfsdk:"ai_suggestion_fields"`
+	AICreateMissing          types.Bool   `tfsdk:"ai_create_missing"`
+	AIOverwriteExisting      types.Bool   `tfsdk:"ai_overwrite_existing"`
 }
 
 // workflowEmailModel is the email block of an email action.
@@ -238,6 +239,8 @@ func (t workflowTriggerModel) toAPI(ctx context.Context) (api.WorkflowTrigger, d
 	}, diags
 }
 
+// toAPI converts the action into the request. It leaves out
+// assign_custom_fields_values, see workflowCustomFieldValues.
 func (a workflowActionModel) toAPI(ctx context.Context) (api.WorkflowAction, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	ids := func(s types.Set) []int64 {
@@ -419,6 +422,7 @@ func (a *workflowActionModel) fromAPI(ctx context.Context, in api.WorkflowAction
 	a.AssignChangeUsers = wfNestedInt64Set(in.AssignChangeUsers, p.AssignChangeUsers)
 	a.AssignChangeGroups = wfNestedInt64Set(in.AssignChangeGroups, p.AssignChangeGroups)
 	a.AssignCustomFields = wfNestedInt64Set(in.AssignCustomFields, p.AssignCustomFields)
+	a.AssignCustomFieldsValues = workflowCustomFieldValuesFromAPI(in.AssignCustomFieldsValues, in.AssignCustomFields, p.AssignCustomFieldsValues)
 	a.RemoveAllTags = wfNestedBool(in.RemoveAllTags, false, p.RemoveAllTags)
 	a.RemoveTags = wfNestedInt64Set(in.RemoveTags, p.RemoveTags)
 	a.RemoveAllCorrespondents = wfNestedBool(in.RemoveAllCorrespondents, false, p.RemoveAllCorrespondents)

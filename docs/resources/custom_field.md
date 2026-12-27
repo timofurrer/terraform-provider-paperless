@@ -49,7 +49,7 @@ resource "paperless_custom_field" "payment_status" {
   }
 }
 
-# Add the fields to every new invoice.
+# Add the fields to every new invoice, as not paid yet.
 resource "paperless_document_type" "invoice" {
   name = "Invoice"
 }
@@ -69,6 +69,9 @@ resource "paperless_workflow" "invoice_fields" {
       paperless_custom_field.amount.id,
       paperless_custom_field.payment_status.id,
     ]
+    assign_custom_fields_values = {
+      (paperless_custom_field.payment_status.id) = "open"
+    }
   }
 }
 ```

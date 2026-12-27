@@ -134,6 +134,7 @@ func (a workflowActionModel) attrs() []workflowAttr {
 		{"assign_change_users", a.AssignChangeUsers, nil},
 		{"assign_change_groups", a.AssignChangeGroups, nil},
 		{"assign_custom_fields", a.AssignCustomFields, nil},
+		{"assign_custom_fields_values", a.AssignCustomFieldsValues, nil},
 		{"remove_all_tags", a.RemoveAllTags, nil},
 		{"remove_tags", a.RemoveTags, nil},
 		{"remove_all_correspondents", a.RemoveAllCorrespondents, nil},
@@ -380,6 +381,10 @@ func validateWorkflowAction(a workflowActionModel, p path.Path) diag.Diagnostics
 					fmt.Sprintf("The `%s` block needs `%s`.", block.name, name))
 			}
 		}
+	}
+
+	if typ == workflowActionAssignment {
+		diags.Append(validateWorkflowCustomFieldValues(a, p)...)
 	}
 
 	if typ == workflowActionRemoval {

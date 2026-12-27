@@ -5,6 +5,11 @@
   their IDs when others are added, removed or reordered, so documents keep their
   values.
 - New data sources: `paperless_custom_field`, `paperless_custom_fields`.
+- `paperless_workflow`: new attribute `assign_custom_fields_values` to give the
+  assigned custom fields a value. Values are checked against the type of the
+  field, because Paperless-ngx fails to consume documents if they do not fit.
+  Values set in the web UI, which the provider used to drop when it updated a
+  workflow, now show up in the plan.
 
 ## 0.4.0
 
