@@ -5,7 +5,7 @@ instance as code: users, groups, permissions, tags, workflows, mail rules and th
 like, through the Paperless-ngx [REST API](https://docs.paperless-ngx.com/api/).
 Documents themselves are not managed.
 
-> **Status:** early development, no release yet.
+> **Status:** early development. See the [changelog](CHANGELOG.md) for what is new.
 
 ## Using the provider
 

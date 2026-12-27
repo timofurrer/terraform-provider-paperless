@@ -1,4 +1,4 @@
-## Unreleased
+## 0.5.0
 
 - New resource `paperless_custom_field`: all data types, with the options of
   select fields and the default currency of monetary fields. Select options keep
