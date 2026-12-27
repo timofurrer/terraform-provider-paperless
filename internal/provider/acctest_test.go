@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/timofurrer/terraform-provider-paperless/internal/api"
 )
@@ -151,4 +153,24 @@ func testAccLogin(ctx context.Context, username, password string) (string, error
 		}
 	}
 	return "", errors.New("POST /api/token/ stayed throttled")
+}
+
+// testAccCheckSorted checks that the list attribute of the data source at addr
+// has elements, sorted by the string attribute key.
+func testAccCheckSorted(addr, list, key string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		attrs := s.RootModule().Resources[addr].Primary.Attributes
+		var values []string
+		for i := 0; ; i++ {
+			v, ok := attrs[fmt.Sprintf("%s.%d.%s", list, i, key)]
+			if !ok {
+				break
+			}
+			values = append(values, v)
+		}
+		if len(values) == 0 || !slices.IsSorted(values) {
+			return fmt.Errorf("%s of %s not sorted by %s: %q", list, addr, key, values)
+		}
+		return nil
+	}
 }

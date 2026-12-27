@@ -141,11 +141,14 @@ func (p *paperlessProvider) DataSources(_ context.Context) []func() datasource.D
 		NewDocumentTypesDataSource,
 		NewGroupDataSource,
 		NewMailAccountDataSource,
+		NewMailRuleDataSource,
+		NewMailRulesDataSource,
 		NewStoragePathDataSource,
 		NewStoragePathsDataSource,
 		NewTagDataSource,
 		NewTagsDataSource,
 		NewUserDataSource,
+		NewWorkflowsDataSource,
 	}
 }
 

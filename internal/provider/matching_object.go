@@ -6,7 +6,6 @@ package provider
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -486,7 +485,7 @@ func (d *matchingDataSource) Read(ctx context.Context, req datasource.ReadReques
 		return !ownerSet || (o.Owner != nil && *o.Owner == owner)
 	})
 	if err != nil {
-		resp.Diagnostics.AddError(fmt.Sprintf("Error looking up %s", d.kind.label), d.kind.lookupError(name, ownerSet, owner, err))
+		resp.Diagnostics.AddError(fmt.Sprintf("Error looking up %s", d.kind.label), ownedLookupError(d.kind.label, name, ownerSet, owner, err))
 		return
 	}
 
@@ -507,22 +506,6 @@ func capitalize(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
-}
-
-// lookupError explains why the data source found no single object.
-func (k matchingKind) lookupError(name string, ownerSet bool, owner int64, err error) string {
-	what := fmt.Sprintf("%s named %q", k.label, name)
-	if ownerSet {
-		what += fmt.Sprintf(" owned by user %d", owner)
-	}
-	switch {
-	case errors.Is(err, api.ErrNotFound):
-		return fmt.Sprintf("No %s found. Names are case-sensitive, and only %s the provider's user may view are found.", what, k.pluralLabel())
-	case errors.Is(err, api.ErrMultipleFound):
-		return fmt.Sprintf("More than one %s found: %s names are only unique per owner. Set owner to the ID of the user who owns the %s.", what, k.label, k.label)
-	default:
-		return fmt.Sprintf("Could not look up %s: %s", what, err)
-	}
 }
 
 // ---- list data source ----

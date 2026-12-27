@@ -8,7 +8,9 @@
   object permissions, like `paperless_document_type`. Placeholders in the old
   syntax (`{title}`) are rejected, because Paperless-ngx rewrites them.
 - New data sources: `paperless_custom_field`, `paperless_custom_fields`,
-  `paperless_storage_path`, `paperless_storage_paths`.
+  `paperless_storage_path`, `paperless_storage_paths`, `paperless_mail_rule`,
+  `paperless_mail_rules`, `paperless_workflows` (without their
+  triggers and actions).
 - `paperless_workflow`: new attribute `assign_custom_fields_values` to give the
   assigned custom fields a value. Values are checked against the type of the
   field, because Paperless-ngx fails to consume documents if they do not fit.
