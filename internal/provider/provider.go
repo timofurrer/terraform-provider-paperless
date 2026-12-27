@@ -117,6 +117,7 @@ func (p *paperlessProvider) Resources(_ context.Context) []func() resource.Resou
 	return []func() resource.Resource{
 		NewConfigResource,
 		NewCorrespondentResource,
+		NewCustomFieldResource,
 		NewDocumentTypeResource,
 		NewGroupResource,
 		NewMailAccountResource,
@@ -133,6 +134,8 @@ func (p *paperlessProvider) DataSources(_ context.Context) []func() datasource.D
 	return []func() datasource.DataSource{
 		NewCorrespondentDataSource,
 		NewCorrespondentsDataSource,
+		NewCustomFieldDataSource,
+		NewCustomFieldsDataSource,
 		NewDocumentTypeDataSource,
 		NewDocumentTypesDataSource,
 		NewGroupDataSource,

@@ -1,3 +1,11 @@
+## Unreleased
+
+- New resource `paperless_custom_field`: all data types, with the options of
+  select fields and the default currency of monetary fields. Select options keep
+  their IDs when others are added, removed or reordered, so documents keep their
+  values.
+- New data sources: `paperless_custom_field`, `paperless_custom_fields`.
+
 ## 0.4.0
 
 - New resource `paperless_ui_settings`: settings of the web UI for one user
